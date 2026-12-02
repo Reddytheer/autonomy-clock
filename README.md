@@ -1,6 +1,6 @@
 # Autonomy Clock
 
-**When can an AI agent act alone, and what does that mean for the deal?**
+**Turning agent reliability into contract terms and expansion revenue.**
 
 Most enterprise agent pilots stall on one question that rarely gets a straight answer: *when is the agent allowed to act without a person checking it?* This repo answers it with a date, and then uses the same date to design the commercial side of a deployment: the pilot, the success criteria, the contract, the price and the expansion path.
 
