@@ -1,0 +1,35 @@
+{
+  "_note": "Synthetic, illustrative numbers. No real company or customer data.",
+  "workflows": {
+    "accounts_payable": [
+      {"name": "Invoices under $1K", "daily_volume": 60, "handle_minutes": 6, "review_minutes": 2, "hourly_cost": 60, "error_cost": 40, "agent_accuracy": 0.985},
+      {"name": "Invoices $1K to $10K", "daily_volume": 25, "handle_minutes": 10, "review_minutes": 4, "hourly_cost": 60, "error_cost": 400, "agent_accuracy": 0.997},
+      {"name": "Invoices over $10K", "daily_volume": 5, "handle_minutes": 20, "review_minutes": 4, "hourly_cost": 60, "error_cost": 4000, "agent_accuracy": 0.997}
+    ],
+    "sales_ops": [
+      {"name": "Log calls and notes to CRM", "daily_volume": 400, "handle_minutes": 3, "review_minutes": 0.5, "hourly_cost": 70, "error_cost": 5, "agent_accuracy": 0.97},
+      {"name": "Update deal stages", "daily_volume": 120, "handle_minutes": 4, "review_minutes": 1, "hourly_cost": 70, "error_cost": 60, "agent_accuracy": 0.985},
+      {"name": "Change discount or terms", "daily_volume": 10, "handle_minutes": 15, "review_minutes": 5, "hourly_cost": 70, "error_cost": 2500, "agent_accuracy": 0.99}
+    ],
+    "support_refunds": [
+      {"name": "Refunds under $50", "daily_volume": 300, "handle_minutes": 5, "review_minutes": 1, "hourly_cost": 45, "error_cost": 30, "agent_accuracy": 0.98},
+      {"name": "Refunds $50 to $500", "daily_volume": 80, "handle_minutes": 8, "review_minutes": 2, "hourly_cost": 45, "error_cost": 250, "agent_accuracy": 0.997},
+      {"name": "Refunds over $500", "daily_volume": 8, "handle_minutes": 15, "review_minutes": 5, "hourly_cost": 45, "error_cost": 3000, "agent_accuracy": 0.995}
+    ],
+    "vendor_compliance": [
+      {"name": "Certificate data extraction", "daily_volume": 150, "handle_minutes": 8, "review_minutes": 2, "hourly_cost": 55, "error_cost": 20, "agent_accuracy": 0.98},
+      {"name": "Coverage check against contract", "daily_volume": 60, "handle_minutes": 15, "review_minutes": 4, "hourly_cost": 55, "error_cost": 300, "agent_accuracy": 0.993},
+      {"name": "Non-compliance notice to vendor", "daily_volume": 12, "handle_minutes": 20, "review_minutes": 5, "hourly_cost": 55, "error_cost": 5000, "agent_accuracy": 0.995}
+    ]
+  },
+  "portfolio": [
+    {"name": "Account A", "start_day": 0, "scenario": "accounts_payable", "scale": 2.0},
+    {"name": "Account B", "start_day": 15, "scenario": "sales_ops", "scale": 1.0},
+    {"name": "Account C", "start_day": 30, "scenario": "support_refunds", "scale": 1.5},
+    {"name": "Account D", "start_day": 45, "scenario": "vendor_compliance", "scale": 1.0},
+    {"name": "Account E", "start_day": 75, "scenario": "accounts_payable", "scale": 4.0},
+    {"name": "Account F", "start_day": 100, "scenario": "sales_ops", "scale": 2.0},
+    {"name": "Account G", "start_day": 130, "scenario": "support_refunds", "scale": 1.0},
+    {"name": "Account H", "start_day": 160, "scenario": "vendor_compliance", "scale": 2.0}
+  ]
+}

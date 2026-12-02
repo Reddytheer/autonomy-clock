@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomy Clock: when can an agent act alone?</title>
+<meta name="description" content="Turn an agent's proven accuracy into a graduation date, a pilot, a price and an expansion path.">
+<style>
+  :root {
+    --ink: #16181d; --muted: #5d6470; --faint: #8b919c; --line: #e3e5e9; --bg: #fbfbf9; --card: #ffffff;
+    --accent: #0f6e66; --accent-soft: #d8ece9; --sup: #9bb7d4; --sup-soft: #e6eef6; --human: #c9ccd2; --warn: #b4532a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 24px 64px; }
+  header h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 6px; }
+  header p.lede { font-size: 17px; color: var(--muted); margin: 0 0 6px; max-width: 760px; }
+  .rule { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 18px 0 8px; color: var(--ink); }
+  .rule b { color: var(--accent); }
+  nav { display: flex; gap: 4px; margin: 26px 0 18px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  nav button.on { color: var(--ink); border-color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 14px; color: var(--muted); font-size: 14px; }
+  .controls label { display: flex; gap: 8px; align-items: center; }
+  select, input[type=number] { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--card); color: var(--ink); }
+  input[type=number] { width: 78px; text-align: right; }
+  input[type=range] { accent-color: var(--accent); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; overflow-x: auto; }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .card .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: right; font-weight: 600; color: var(--muted); padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { text-align: right; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  td.out { font-weight: 600; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .pill.go { background: var(--accent-soft); color: var(--accent); }
+  .pill.human { background: #eceef1; color: #4b515c; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat .k { color: var(--muted); font-size: 12.5px; }
+  .stat .v { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .stat .n { color: var(--faint); font-size: 12.5px; }
+  ul.crit { margin: 6px 0 0; padding-left: 18px; }
+  ul.crit li { margin: 4px 0; }
+  .insight { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 14px 0 0; color: var(--ink); }
+  .insight.warn { border-color: var(--warn); }
+  svg text { font-family: inherit; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 18px; }
+  footer a, .card a { color: var(--accent); }
+  .hidden { display: none; }
+  @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Autonomy Clock</h1>
+  <p class="lede">An agent should act alone only when it has earned it. This turns that idea into a date for each workflow, and then into the pilot, the price and the expansion path of the deal.</p>
+  <div class="rule">Act alone when <b>(1 − accuracy) × cost of an error &lt; cost of a human review</b>.
+  &nbsp;Accuracy is proven, not assumed: a workflow graduates when the lower 95% bound on its reviewed accuracy clears that bar.</div>
+</header>
+
+<nav>
+  <button data-view="clock" class="on">1 · The clock</button>
+  <button data-view="deal">2 · The deal</button>
+  <button data-view="book">3 · The book</button>
+</nav>
+
+<div class="controls">
+  <label>Scenario <select id="scenario"></select></label>
+  <label>Confidence <select id="confidence"><option value="0.9">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option></select></label>
+  <label>Volume routed to the agent while reviewed <input id="share" type="range" min="5" max="100" step="5" value="25"> <span id="shareOut">25%</span></label>
+</div>
+
+<section id="view-clock">
+  <div class="card">
+    <h2>When each workflow graduates</h2>
+    <p class="sub">Edit any number. Every reviewed run is labelled evidence, so supervision builds the case for autonomy as it goes.</p>
+    <div id="timeline"></div>
+  </div>
+  <div class="card">
+    <h2>The workflows</h2>
+    <p class="sub">Costs in dollars, times in minutes. Accuracy is the share of runs a reviewer marks correct.</p>
+    <table id="wfTable"></table>
+    <p class="sub" style="margin-top:10px"><b>Needs</b>: the accuracy above which acting alone is cheaper than a review. <b>Rule of 3</b>: clean runs needed if the agent made no errors at all (n ≥ 3 ÷ allowed error rate). <b>Runs</b>: reviewed runs needed at the agent's actual accuracy, from the Wilson lower bound. Graduation day = runs ÷ volume routed to the agent.</p>
+    <div id="clockInsight"></div>
+  </div>
+</section>
+
+<section id="view-deal" class="hidden">
+  <div class="grid" id="dealStats"></div>
+  <div class="card">
+    <h2>Pilot success criteria</h2>
+    <p class="sub">Written before the build and signed by the customer's expert. The pilot ends on evidence, not on a feeling.</p>
+    <ul class="crit" id="criteria"></ul>
+  </div>
+  <div class="card">
+    <h2>Expansion path: revenue follows trust</h2>
+    <p class="sub">Monthly revenue for this one account. While reviewed, the agent only takes the routed share of volume at the supervised price. Each graduation lifts the cap and the price.</p>
+    <div id="stairs"></div>
+    <table id="pricing" style="margin-top:12px"></table>
+  </div>
+</section>
+
+<section id="view-book" class="hidden">
+  <div class="grid" id="bookStats"></div>
+  <div class="card">
+    <h2>A book of eight sample accounts, twelve months</h2>
+    <p class="sub">Grey is the revenue the same accounts would pay if nothing ever graduated. Green is the revenue earned by autonomy. Uses the sample scenarios, not your edits.</p>
+    <div id="bookChart"></div>
+    <div id="bookInsight"></div>
+  </div>
+</section>
+
+<footer>
+  <p><b>How to read it.</b> Synthetic, illustrative numbers only; no real company or customer data. Prices assume the vendor charges 30% of the labor the customer saves, plus a $5,000 monthly platform fee. The required-accuracy rule is well known (see <a href="https://towardsdatascience.com/the-threshold-is-a-price-not-a-percentage/">“The threshold is a price, not a percentage”</a> and AWS on <a href="https://aws.amazon.com/blogs/architecture/closing-the-ai-agent-trust-gap-with-graduated-autonomy/">graduated autonomy</a>). What this adds is the evidence clock, and what the clock means commercially: pilot, terms, price and expansion.</p>
+  <p>Python library, tests and method: <a href="https://github.com/Reddytheer/autonomy-clock">github.com/Reddytheer/autonomy-clock</a> · Built by Theertha Yalagiri.</p>
+</footer>
+</div>
+
+<script>
+// ---- Data (mirrors scenarios/scenarios.json) ----
+const SCENARIOS = {
+  accounts_payable: { label: "Accounts payable", workflows: [
+    {name:"Invoices under $1K", daily_volume:60, handle_minutes:6, review_minutes:2, hourly_cost:60, error_cost:40, agent_accuracy:0.985},
+    {name:"Invoices $1K to $10K", daily_volume:25, handle_minutes:10, review_minutes:4, hourly_cost:60, error_cost:400, agent_accuracy:0.997},
+    {name:"Invoices over $10K", daily_volume:5, handle_minutes:20, review_minutes:4, hourly_cost:60, error_cost:4000, agent_accuracy:0.997}]},
+  sales_ops: { label: "Sales operations", workflows: [
+    {name:"Log calls and notes to CRM", daily_volume:400, handle_minutes:3, review_minutes:0.5, hourly_cost:70, error_cost:5, agent_accuracy:0.97},
+    {name:"Update deal stages", daily_volume:120, handle_minutes:4, review_minutes:1, hourly_cost:70, error_cost:60, agent_accuracy:0.985},
+    {name:"Change discount or terms", daily_volume:10, handle_minutes:15, review_minutes:5, hourly_cost:70, error_cost:2500, agent_accuracy:0.99}]},
+  support_refunds: { label: "Support refunds", workflows: [
+    {name:"Refunds under $50", daily_volume:300, handle_minutes:5, review_minutes:1, hourly_cost:45, error_cost:30, agent_accuracy:0.98},
+    {name:"Refunds $50 to $500", daily_volume:80, handle_minutes:8, review_minutes:2, hourly_cost:45, error_cost:250, agent_accuracy:0.997},
+    {name:"Refunds over $500", daily_volume:8, handle_minutes:15, review_minutes:5, hourly_cost:45, error_cost:3000, agent_accuracy:0.995}]},
+  vendor_compliance: { label: "Vendor compliance", workflows: [
+    {name:"Certificate data extraction", daily_volume:150, handle_minutes:8, review_minutes:2, hourly_cost:55, error_cost:20, agent_accuracy:0.98},
+    {name:"Coverage check against contract", daily_volume:60, handle_minutes:15, review_minutes:4, hourly_cost:55, error_cost:300, agent_accuracy:0.993},
+    {name:"Non-compliance notice to vendor", daily_volume:12, handle_minutes:20, review_minutes:5, hourly_cost:55, error_cost:5000, agent_accuracy:0.995}]}
+};
+const PORTFOLIO = [
+  ["Account A",0,"accounts_payable",2],["Account B",15,"sales_ops",1],["Account C",30,"support_refunds",1.5],
+  ["Account D",45,"vendor_compliance",1],["Account E",75,"accounts_payable",4],["Account F",100,"sales_ops",2],
+  ["Account G",130,"support_refunds",1],["Account H",160,"vendor_compliance",2]];
+
+// ---- Math (mirrors autonomy_clock/core.py and deal.py exactly) ----
+const Z = {0.9:1.2816, 0.95:1.6449, 0.99:2.3263};
+const MIN_RUNS = 30, MAX_RUNS = 10000000, DPM = 30;
+const T = {value_share:0.30, platform_fee:5000, pilot_coverage:0.5, pilot_step_days:14, pilot_max_days:90};
+
+const handleCost = w => w.handle_minutes / 60 * w.hourly_cost;
+const reviewCost = w => w.review_minutes / 60 * w.hourly_cost;
+const requiredAccuracy = (rc, ec) => ec <= 0 ? 0 : Math.max(0, 1 - rc / ec);
+function wilsonLower(p, n, z) {
+  if (n <= 0) return 0;
+  const z2 = z*z, centre = p + z2/(2*n), margin = z*Math.sqrt(p*(1-p)/n + z2/(4*n*n));
+  return (centre - margin) / (1 + z2/n);
+}
+function runsToGraduate(acc, req, conf) {
+  const z = Z[conf];
+  if (acc <= req) return null;
+  if (wilsonLower(acc, MIN_RUNS, z) >= req) return MIN_RUNS;
+  let lo = MIN_RUNS, hi = MIN_RUNS;
+  while (wilsonLower(acc, hi, z) < req) { lo = hi; hi = hi*2; if (hi > MAX_RUNS) return null; }
+  while (hi - lo > 1) { const mid = Math.floor((lo+hi)/2); if (wilsonLower(acc, mid, z) >= req) hi = mid; else lo = mid; }
+  return hi;
+}
+const ruleOfThree = req => req <= 0 ? MIN_RUNS : (req >= 1 ? null : Math.max(MIN_RUNS, Math.ceil(3/(1-req))));
+function clock(w, conf, share) {
+  const req = requiredAccuracy(reviewCost(w), w.error_cost);
+  const n = runsToGraduate(w.agent_accuracy, req, conf);
+  return {w, req, n, day: n === null ? null : Math.ceil(n / (w.daily_volume * share))};
+}
+const priceAuto = w => T.value_share * handleCost(w);
+const priceSup = w => T.value_share * Math.max(0, handleCost(w) - reviewCost(w));
+function monthlyRevenue(clocks, auto, share) {
+  let t = T.platform_fee;
+  for (const c of clocks) t += auto.has(c.w.name) ? c.w.daily_volume*DPM*priceAuto(c.w) : c.w.daily_volume*share*DPM*priceSup(c.w);
+  return t;
+}
+function customerNet(clocks, auto, share) {
+  let saved = 0;
+  for (const c of clocks) {
+    const runs = c.w.daily_volume * DPM;
+    saved += auto.has(c.w.name) ? runs*(handleCost(c.w) - (1-c.w.agent_accuracy)*c.w.error_cost) : runs*share*(handleCost(c.w)-reviewCost(c.w));
+  }
+  return saved - monthlyRevenue(clocks, auto, share);
+}
+function designDeal(workflows, conf, share) {
+  const clocks = workflows.map(w => clock(w, conf, share));
+  const grad = clocks.filter(c => c.day !== null).sort((a,b) => a.day - b.day);
+  const total = workflows.reduce((s,w) => s + w.daily_volume, 0);
+  let targetDay = null, covered = 0;
+  for (const c of grad) { covered += c.w.daily_volume; if (covered/total >= T.pilot_coverage) { targetDay = c.day; break; } }
+  const anchor = targetDay !== null ? targetDay : (grad.length ? grad[0].day : 30);
+  let pilot = Math.max(T.pilot_step_days, Math.ceil(anchor / T.pilot_step_days) * T.pilot_step_days);
+  pilot = Math.min(pilot, T.pilot_max_days);
+  const criteria = grad.filter(c => c.day <= pilot).map(c =>
+    `${c.w.name}: accuracy lower bound at or above ${pct(c.req)} over at least ${c.n.toLocaleString()} reviewed runs (about day ${c.day})`);
+  const autoShare = grad.filter(c => c.day <= pilot).reduce((s,c) => s + c.w.daily_volume, 0) / total;
+  criteria.push(`Share of volume running autonomously at pilot end: ${Math.round(autoShare*100)}%`);
+  const last = grad.length ? grad[grad.length-1].day : 0;
+  const done = new Set(), steps = [];
+  for (const c of grad) { done.add(c.w.name); steps.push({day:c.day, name:c.w.name, rev: monthlyRevenue(clocks, new Set(done), share)}); }
+  const all = new Set(grad.map(c => c.w.name));
+  return { clocks, pilot, criteria, autoShare, contract: last <= 180 ? 12 : 24, steps,
+    stays: clocks.filter(c => c.day === null).map(c => c.w.name),
+    rev1: monthlyRevenue(clocks, new Set(), share), revSteady: monthlyRevenue(clocks, all, share),
+    net: customerNet(clocks, all, share) };
+}
+function portfolioRevenue(accounts, months, conf, share, graduate = true) {
+  const out = new Array(months).fill(0);
+  for (const a of accounts) {
+    const clocks = a.workflows.map(w => clock(w, conf, share));
+    for (let day = 0; day < months*DPM; day++) {
+      const age = day - a.start; if (age < 0) continue;
+      const m = Math.floor(day / DPM);
+      if (age === 0 || day % DPM === 0) out[m] += T.platform_fee;
+      for (const c of clocks) out[m] += (graduate && c.day !== null && age >= c.day) ? c.w.daily_volume*priceAuto(c.w) : c.w.daily_volume*share*priceSup(c.w);
+    }
+  }
+  return out;
+}
+
+// ---- Formatting ----
+const pct = x => (x*100).toFixed(1) + "%";
+const usd = x => "$" + Math.round(x).toLocaleString();
+const trim = t => t.replace(/\.0+$/, "");
+const usdk = x => x >= 1e6 ? "$" + (x/1e6).toFixed(2) + "M" : x >= 1000 ? "$" + trim((x/1000).toFixed(x >= 100000 ? 0 : 1)) + "K" : usd(x);
+function niceMax(v) { const e = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m*e >= v) return m*e; return 10*e; }
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+
+// ---- State ----
+let state = { scenario: "accounts_payable", conf: 0.95, share: 0.25, workflows: null };
+function resetWorkflows() { state.workflows = SCENARIOS[state.scenario].workflows.map(w => ({...w})); }
+
+// ---- Rendering ----
+function renderTimeline(deal) {
+  const rows = deal.clocks, W = 980, left = 230, right = 24, rowH = 40, top = 34;
+  const maxDay = Math.max(120, Math.ceil(Math.max(...rows.map(c => c.day || 0), deal.pilot) * 1.15 / 30) * 30);
+  const X = d => left + (W - left - right) * d / maxDay;
+  const H = top + rows.length * rowH + 30;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Graduation timeline">`;
+  s += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f1f2f4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#c9ccd2" stroke-width="2"/></pattern></defs>`;
+  for (let d = 0; d <= maxDay; d += 30) {
+    s += `<line x1="${X(d)}" x2="${X(d)}" y1="${top-8}" y2="${H-26}" stroke="#eceef1"/>`;
+    s += `<text x="${X(d)}" y="${H-10}" text-anchor="middle" font-size="11.5" fill="#8b919c">day ${d}</text>`;
+  }
+  s += `<line x1="${X(deal.pilot)}" x2="${X(deal.pilot)}" y1="${top-14}" y2="${H-26}" stroke="#0f6e66" stroke-dasharray="4 4"/>`;
+  s += `<text x="${X(deal.pilot)+6}" y="${top-18}" font-size="11.5" fill="#0f6e66" font-weight="600">pilot ends · day ${deal.pilot}</text>`;
+  rows.forEach((c, i) => {
+    const y = top + i*rowH + 8, h = 22;
+    s += `<text x="0" y="${y+15}" font-size="13" fill="#16181d">${esc(c.w.name)}</text>`;
+    if (c.day === null) {
+      s += `<rect x="${X(0)}" y="${y}" width="${X(maxDay)-X(0)}" height="${h}" rx="5" fill="url(#hatch)"/>`;
+      s += `<text x="${X(0)+10}" y="${y+15}" font-size="12" fill="#4b515c" font-weight="600">stays with a human: needs ${pct(c.req)}, agent is ${pct(c.w.agent_accuracy)}</text>`;
+    } else {
+      const g = Math.min(c.day, maxDay);
+      s += `<rect x="${X(0)}" y="${y}" width="${Math.max(2, X(g)-X(0))}" height="${h}" rx="5" fill="#e6eef6" stroke="#9bb7d4"/>`;
+      if (g < maxDay) s += `<rect x="${X(g)}" y="${y}" width="${X(maxDay)-X(g)}" height="${h}" rx="5" fill="#d8ece9" stroke="#0f6e66"/>`;
+      s += `<path d="M${X(g)} ${y-4} l6 6 -6 6 -6 -6z" transform="translate(0 ${h/2-2})" fill="#0f6e66"/>`;
+      const label = `autonomous from day ${c.day}`;
+      const lx = X(g) + 12;
+      s += lx < W - 170 ? `<text x="${lx}" y="${y+15}" font-size="12" fill="#0f6e66" font-weight="600">${label}</text>`
+                        : `<text x="${X(g)-12}" y="${y+15}" text-anchor="end" font-size="12" fill="#1f3d5c" font-weight="600">${label}</text>`;
+    }
+  });
+  return s + `</svg>`;
+}
+
+function renderTable() {
+  const deal = designDeal(state.workflows, state.conf, state.share);
+  const fields = [["daily_volume","Per day",1],["handle_minutes","Do it (min)",0.5],["review_minutes","Review (min)",0.5],["hourly_cost","$ / hour",5],["error_cost","$ per error",10],["agent_accuracy","Accuracy %",0.1]];
+  let h = `<tr><th>Workflow</th>${fields.map(f => `<th>${f[1]}</th>`).join("")}<th>Needs</th><th class="hide-sm">Rule of 3</th><th>Runs</th><th>Graduates</th></tr>`;
+  deal.clocks.forEach((c, i) => {
+    const w = state.workflows[i], r3 = ruleOfThree(c.req);
+    h += `<tr><td>${esc(w.name)}</td>` + fields.map(([k,,step]) => {
+      const v = k === "agent_accuracy" ? +(w[k]*100).toFixed(2) : w[k];
+      return `<td><input type="number" data-i="${i}" data-k="${k}" step="${step}" value="${v}"></td>`;
+    }).join("") +
+    `<td class="out">${pct(c.req)}</td><td class="hide-sm">${r3 === null ? "-" : r3.toLocaleString()}</td><td>${c.n === null ? "-" : c.n.toLocaleString()}</td>` +
+    `<td>${c.day === null ? '<span class="pill human">stays human</span>' : `<span class="pill go">day ${c.day}</span>`}</td></tr>`;
+  });
+  document.getElementById("wfTable").innerHTML = h;
+  document.querySelectorAll("#wfTable input").forEach(el => el.addEventListener("change", e => {
+    const i = +e.target.dataset.i, k = e.target.dataset.k; let v = parseFloat(e.target.value);
+    if (isNaN(v)) return;
+    if (k === "agent_accuracy") v = Math.min(99.99, Math.max(1, v)) / 100;
+    if (k === "review_minutes") v = Math.min(v, state.workflows[i].handle_minutes);
+    if (k === "daily_volume") v = Math.max(0.1, v);
+    state.workflows[i][k] = Math.max(0, v); render();
+  }));
+  // The lever: what +0.2 pt of accuracy is worth in calendar time.
+  const lever = deal.clocks.map((c) => {
+    if (c.day === null) return null;
+    const better = clock({...c.w, agent_accuracy: Math.min(0.9999, c.w.agent_accuracy + 0.002)}, state.conf, state.share);
+    return better.day === null ? null : {name: c.w.name, saved: c.day - better.day};
+  }).filter(x => x && x.saved > 0).sort((a,b) => b.saved - a.saved)[0];
+  let ins = "";
+  if (deal.stays.length) ins += `<p class="insight warn">The same rule that grants autonomy says what never to automate: <b>${deal.stays.map(esc).join(", ")}</b>. At this accuracy no amount of evidence clears the bar, so a human keeps it and the deal says so up front.</p>`;
+  if (lever) ins += `<p class="insight">A better skill is worth calendar time: lifting <b>${esc(lever.name)}</b> by 0.2 points of accuracy brings its graduation <b>${lever.saved} days</b> sooner. Model and skill improvements show up as earlier revenue.</p>`;
+  document.getElementById("clockInsight").innerHTML = ins;
+  document.getElementById("timeline").innerHTML = renderTimeline(deal);
+  return deal;
+}
+
+function renderDeal(deal) {
+  const stats = [
+    ["Pilot", `${deal.pilot} days`, `${Math.round(deal.autoShare*100)}% of volume autonomous by the end`],
+    ["Contract", `${deal.contract} months`, deal.contract > 12 ? "covers a late graduation" : "covers every graduation"],
+    ["Revenue, month one → steady", `${usdk(deal.rev1)} → ${usdk(deal.revSteady)}`, `per month, ${(deal.revSteady/deal.rev1).toFixed(1)}× from earned autonomy`],
+    ["Customer keeps, after paying", usdk(deal.net), "per month at steady state, net of expected errors"]];
+  document.getElementById("dealStats").innerHTML = stats.map(s => `<div class="stat"><div class="k">${s[0]}</div><div class="v">${s[1]}</div><div class="n">${s[2]}</div></div>`).join("");
+  document.getElementById("criteria").innerHTML = deal.criteria.map(c => `<li>${esc(c)}</li>`).join("") +
+    (deal.stays.length ? `<li>Stays with the customer's team, by design: ${deal.stays.map(esc).join(", ")}</li>` : "");
+  const months = deal.contract;
+  const rev = portfolioRevenue([{start:0, workflows: state.workflows}], months, state.conf, state.share);
+  document.getElementById("stairs").innerHTML = barChart(rev, null, deal.steps);
+  let p = `<tr><th>Workflow</th><th>Price, supervised</th><th>Price, autonomous</th><th>Expansion step</th></tr>`;
+  deal.clocks.forEach(c => {
+    const st = deal.steps.find(s => s.name === c.w.name);
+    p += `<tr><td>${esc(c.w.name)}</td><td>${usd(priceSup(c.w)*100)} per 100</td><td>${c.day===null ? "-" : usd(priceAuto(c.w)*100) + " per 100"}</td><td>${st ? `day ${st.day} → ${usd(st.rev)}/month` : "stays supervised"}</td></tr>`;
+  });
+  document.getElementById("pricing").innerHTML = p;
+}
+
+function barChart(total, base, steps) {
+  const W = 980, H = 260, left = 56, right = 16, top = 16, bottom = 30, n = total.length;
+  const max = niceMax(Math.max(...total) * 1.12), bw = (W - left - right) / n;
+  const Y = v => top + (H - top - bottom) * (1 - v / max);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly revenue">`;
+  const nice = x => { const m = x / Math.pow(10, Math.floor(Math.log10(x))); return [1, 2, 2.5, 5].some(t => Math.abs(m - t) < 1e-9); };
+  const ticks = [4, 5, 3, 6].find(k => nice(max / k)) || 4;
+  for (let i = 0; i <= ticks; i++) {
+    const v = max * i / ticks;
+    s += `<line x1="${left}" x2="${W-right}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eceef1"/><text x="${left-8}" y="${Y(v)+4}" text-anchor="end" font-size="11.5" fill="#8b919c">${usdk(v)}</text>`;
+  }
+  total.forEach((t, i) => {
+    const x = left + i*bw + bw*0.18, w = bw*0.64, b = base ? base[i] : t;
+    if (base) {
+      s += `<rect x="${x}" y="${Y(b)}" width="${w}" height="${Y(0)-Y(b)}" fill="#d5d8dd"/>`;
+      s += `<rect x="${x}" y="${Y(t)}" width="${w}" height="${Math.max(0, Y(b)-Y(t))}" fill="#0f6e66"/>`;
+    } else {
+      s += `<rect x="${x}" y="${Y(t)}" width="${w}" height="${Y(0)-Y(t)}" rx="3" fill="#0f6e66" fill-opacity="0.85"/>`;
+    }
+    s += `<text x="${x+w/2}" y="${H-10}" text-anchor="middle" font-size="11.5" fill="#8b919c">M${i+1}</text>`;
+  });
+  let legend = "";
+  if (steps) steps.forEach((st, k) => {
+    const m = Math.floor(st.day / DPM); if (m >= n) return;
+    const x = left + m*bw + bw/2, y = Y(total[m]) - 14;
+    s += `<circle cx="${x}" cy="${y}" r="9" fill="#ffffff" stroke="#0f6e66" stroke-width="1.5"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f6e66">${k+1}</text>`;
+    legend += `<span style="margin-right:18px"><b style="color:#0f6e66">${k+1}</b> ${esc(st.name)} goes autonomous on day ${st.day}</span>`;
+  });
+  return s + `</svg>` + (legend ? `<div style="font-size:13px;color:#5d6470;margin-top:4px">${legend}</div>` : "");
+}
+
+function renderBook() {
+  const accounts = PORTFOLIO.map(([name, start, sc, scale]) => ({name, start, workflows: SCENARIOS[sc].workflows.map(w => ({...w, daily_volume: w.daily_volume*scale}))}));
+  const withT = portfolioRevenue(accounts, 12, state.conf, state.share, true);
+  const without = portfolioRevenue(accounts, 12, state.conf, state.share, false);
+  const last = withT[11], lastBase = without[11];
+  const share = (last - lastBase) / last;
+  const stats = [
+    ["Month 12 revenue", usdk(last), "per month, eight accounts"],
+    ["From earned autonomy", Math.round(share*100) + "%", "of month 12 revenue"],
+    ["If nothing graduated", usdk(lastBase), "per month, same accounts"],
+    ["Year one total", usdk(withT.reduce((a,b)=>a+b,0)), `vs ${usdk(without.reduce((a,b)=>a+b,0))} without`]];
+  document.getElementById("bookStats").innerHTML = stats.map(s => `<div class="stat"><div class="k">${s[0]}</div><div class="v">${s[1]}</div><div class="n">${s[2]}</div></div>`).join("");
+  document.getElementById("bookChart").innerHTML = barChart(withT, without, null);
+  document.getElementById("bookInsight").innerHTML = `<p class="insight">Expansion stops being a hope and becomes a schedule. Every account's clock is known on day one, so most of next year's revenue can be forecast from graduation dates, and every point of accuracy a better skill adds pulls that revenue forward.</p>`;
+}
+
+function render() {
+  document.getElementById("shareOut").textContent = Math.round(state.share*100) + "%";
+  const deal = renderTable();
+  renderDeal(deal);
+  renderBook();
+}
+
+// ---- Wiring ----
+const sel = document.getElementById("scenario");
+sel.innerHTML = Object.entries(SCENARIOS).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join("");
+sel.addEventListener("change", e => { state.scenario = e.target.value; resetWorkflows(); render(); });
+document.getElementById("confidence").addEventListener("change", e => { state.conf = +e.target.value; render(); });
+document.getElementById("share").addEventListener("input", e => { state.share = +e.target.value / 100; render(); });
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["clock","deal","book"].forEach(v => document.getElementById("view-"+v).classList.toggle("hidden", v !== b.dataset.view));
+}));
+resetWorkflows(); render();
+</script>
+</body>
+</html>
